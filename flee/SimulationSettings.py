@@ -304,6 +304,21 @@ class SimulationSettings:
         # Enable / Disable System 2 logic
         SimulationSettings.move_rules["TwoSystemDecisionMaking"] = float(fetchss(dpr,"two_system_decision_making", False))
 
+        # The legacy connection trigger and the optional departure policy
+        # are separate alternatives. Clear a previous run's policy on reload.
+        SimulationSettings.move_rules["DecisionEngine"] = None
+        mode = fetchss(dpr, "decision_mode", "original")
+        if mode != "original":
+            from flee.decision_engine import DecisionEngine
+
+            if SimulationSettings.move_rules["TwoSystemDecisionMaking"]:
+                raise ValueError("Choose either decision_mode or two_system_decision_making")
+            params = fetchss(dpr, "s1s2_model_params", {})
+            SimulationSettings.move_rules["DecisionEngine"] = DecisionEngine(
+                mode=mode, enable_panic_clamp=fetchss(dpr, "enable_panic_clamp", True),
+                **params,
+            )
+
         # Enable / Disable Economic Pull Factors
         SimulationSettings.move_rules["UseEconomicPull"] = float(fetchss(dpr,"use_economic_pull", False))
 

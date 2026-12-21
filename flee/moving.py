@@ -497,7 +497,35 @@ def calculateMoveChance(a, ForceTownMove: bool, time) -> Tuple[float, bool]:
                 # Make the flood_forecast_base effect the actual base score
                 movechance *= flood_forecast_movechance  
                   
+    engine = SimulationSettings.move_rules.get("DecisionEngine")
+    if engine is not None and not (a.location.camp or a.location.idpcamp):
+        movechance = _departure_probability(a, engine, movechance)
+
     return movechance, system2_active 
+
+
+def _departure_probability(agent, engine, baseline):
+    """Apply a one-hop conflict comparison, leaving route choice to FLEE."""
+    if engine.mode == "sys1_only":
+        return baseline
+    here = max(0.0, agent.location.conflict)
+    best = min(
+        (link for link in agent.location.links if not link.closed),
+        key=lambda link: max(0.0, link.endpoint.conflict),
+        default=None,
+    )
+    if best is None:
+        return baseline
+
+    probability, _ = engine.compute_move_probability(
+        movechance_s1=baseline,
+        experience_index=float(agent.attributes.get("experience_index", 0.0)),
+        conflict_intensity=here,
+        threat_here=here,
+        threat_best=max(0.0, best.endpoint.conflict),
+        distance_best=max(1.0, best.get_distance()),
+    )
+    return probability
 
 
 def check_routes(weights, routes, label):
